@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.schemas import ConnectionIn, ConnectionOut, TestResult
 from app.security import encrypt
-from app.services import pg
-from app.storage import SavedConnection, Session, get_session
+from app.services import context, pg
+from app.storage import Conversation, SavedConnection, Session, Turn, get_session
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
@@ -60,5 +60,10 @@ def delete_connection(connection_id: int, session: Session = Depends(get_session
     if conn is None:
         raise HTTPException(404, "Connection not found")
     pg.forget_engine(conn.id)
+    context.clear_context(conn.id)
+    conv_ids = session.scalars(select(Conversation.id).where(Conversation.connection_id == conn.id)).all()
+    if conv_ids:
+        session.execute(delete(Turn).where(Turn.conversation_id.in_(conv_ids)))
+        session.execute(delete(Conversation).where(Conversation.id.in_(conv_ids)))
     session.delete(conn)
     session.commit()

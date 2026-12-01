@@ -34,6 +34,32 @@ class SavedConnection(Base):
     )
 
 
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class Turn(Base):
+    __tablename__ = "turns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(Integer, index=True)
+    question: Mapped[str] = mapped_column(String)
+    sql: Mapped[str | None] = mapped_column(String, nullable=True)
+    answer: Mapped[str | None] = mapped_column(String, nullable=True)
+    row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 def init_storage() -> None:
     Base.metadata.create_all(_engine)
 
@@ -43,4 +69,4 @@ def get_session():
         yield session
 
 
-__all__ = ["Session", "SavedConnection", "get_session", "init_storage"]
+__all__ = ["Session", "SavedConnection", "Conversation", "Turn", "get_session", "init_storage"]

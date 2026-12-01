@@ -88,6 +88,49 @@ class TableProfile(BaseModel):
     issues: list[Issue]
 
 
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    conversation_id: int | None = Field(None, description="Pass the id from a previous answer to ask a follow-up")
+    schema_name: str = "public"
+
+
+class AskOut(BaseModel):
+    conversation_id: int
+    turn_id: int
+    question: str
+    sql: str | None = None
+    answer: str | None = Field(None, description="Plain-English answer, or the model's message if it could not write SQL")
+    columns: list[str] = []
+    rows: list[list[Any]] = []
+    row_count: int = 0
+    truncated: bool = False
+    error: str | None = None
+    tables_considered: list[str] = []
+    attempts: int = 0
+    trace: list[dict] = []
+
+
+class TurnOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    question: str
+    sql: str | None
+    answer: str | None
+    row_count: int | None
+    error: str | None
+    created_at: datetime
+
+
+class ConversationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    connection_id: int
+    title: str
+    created_at: datetime
+
+
 class DictionaryEntry(BaseModel):
     table: str
     column: str
