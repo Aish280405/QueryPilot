@@ -2,7 +2,7 @@
 
 Ask questions about your PostgreSQL data in plain English, get charts, insights, forecasts and reports.
 
-Status: backend phases 1 (data understanding), 2 (natural language querying) 3 (charts, dashboards, CSV export) and 4 (business insights) are done. Predictions, reporting and the React frontend come next.
+Status: backend phases 1 (data understanding), 2 (natural language querying), 3 (charts, dashboards, CSV export) and 4 (business insights) are done. Predictions, reporting and the React frontend come next.
 
 ## Run it
 
