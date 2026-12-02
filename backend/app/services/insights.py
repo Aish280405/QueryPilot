@@ -311,15 +311,28 @@ def _explain(report: InsightReport) -> str | None:
 
 # ------------------------------------------------------------------ public API
 
-def analyse(engine: Engine, ctx: SchemaContext, spec: MetricSpec, grain: str, explain: bool) -> InsightReport:
+def load_series(engine: Engine, ctx: SchemaContext, spec: MetricSpec, grain: str):
+    """Returns (resolved metric, complete-period series, partial period or None). Shared with forecasting."""
     res = _Resolved(engine, ctx, spec)
-
     max_date = _run(engine, *res.max_date_sql())[0][0]
     rows = _run(engine, *res.series_sql(grain))
     if max_date is None or not rows:
         raise ValueError("That metric has no data (check the filters and date column).")
-
     series, partial = _to_series(rows, grain, spec.agg, max_date)
+    return res, series, partial
+
+
+def period_label(ts: pd.Timestamp, grain: str) -> str:
+    return _fmt(ts, grain)
+
+
+def grain_step(grain: str) -> tuple[str, pd.DateOffset]:
+    """(pandas frequency, one period) for a grain."""
+    return _GRAINS[grain][1], _GRAINS[grain][2]
+
+
+def analyse(engine: Engine, ctx: SchemaContext, spec: MetricSpec, grain: str, explain: bool) -> InsightReport:
+    res, series, partial = load_series(engine, ctx, spec, grain)
     notes: list[str] = []
     if partial is not None:
         notes.append(f"{_fmt(partial, grain)} is still in progress, so it is excluded from the calculations below.")

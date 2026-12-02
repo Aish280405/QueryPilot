@@ -2,7 +2,7 @@
 
 Ask questions about your PostgreSQL data in plain English, get charts, insights, forecasts and reports.
 
-Status: backend phases 1 (data understanding), 2 (natural language querying), 3 (charts, dashboards, CSV export) and 4 (business insights) are done. Predictions, reporting and the React frontend come next.
+Status: backend phases 1 (data understanding), 2 (natural language querying), 3 (charts, dashboards, CSV export), 4 (business insights) and most of 5 (forecasting, anomalies, segmentation) are done. Churn prediction, reporting and the React frontend come next.
 
 ## Run it
 
@@ -45,6 +45,10 @@ Sample database connection details:
 | `POST /connections/{id}/dashboards/generate` | Gemini proposes questions (optionally on a `topic`), answers them and builds a dashboard |
 | `GET /connections/{id}/insights/metrics` | Metrics worth analysing, found automatically (date column, measure, category columns) |
 | `POST /connections/{id}/insights` | Trend, period-over-period and year-over-year comparison, anomalies, top/bottom segments and a written explanation. Send `{}` to analyse the best metric automatically, or pass a `metric` from the endpoint above. `grain` is `day`, `week` or `month` |
+| `GET /connections/{id}/predict/setup` | Suggested inputs for the three predictions below, found from your schema |
+| `POST /connections/{id}/predict/forecast` | Revenue, sales or count forecast with prediction intervals. Send `{}` for the best metric automatically |
+| `POST /connections/{id}/predict/anomalies` | Unusual rows in a table (Isolation Forest), with the columns that make each stand out |
+| `POST /connections/{id}/predict/segments` | Customer segmentation by recency, frequency and value (KMeans) |
 | `POST /connections/{id}/context/refresh` | Re-read the schema after your database structure changes |
 
 ## Charts
@@ -57,6 +61,12 @@ Dashboards store only the SQL. Opening one re-runs the queries, so the numbers a
 All figures in an insight report are computed in code with pandas. Gemini only writes the explanation from those figures (1 call, can be turned off with `"explain": false`).
 A period that is still in progress (for example the current month) is left out of every comparison, so a partial month is never reported as a collapse.
 Anomalies are periods far from the fitted trend line (robust z-score of 3 or more). The method does not model seasonality, so a regular yearly peak can be flagged.
+
+## Predictions
+
+Forecasting tries several models (naive, linear trend, damped Holt, and Holt-Winters when there are two years of data), hides the most recent periods from each, and keeps whichever predicts them best. The report shows the backtest error of every model and a confidence rating, and says so when the history is too short to trust.
+Anomaly detection and segmentation run in scikit-learn. None of the predictions use Gemini.
+Segment names (Champions, At risk and so on) are assigned by rule from each cluster's averages. They describe the clusters, they are not learned labels.
 
 ## How asking works
 

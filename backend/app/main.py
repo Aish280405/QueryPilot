@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import ask, connections, dashboards, explore, insights
+from app.routers import ask, connections, dashboards, explore, insights, predict
 from app.storage import init_storage
 
 
@@ -28,6 +28,7 @@ app.include_router(explore.router)
 app.include_router(ask.router)
 app.include_router(dashboards.router)
 app.include_router(insights.router)
+app.include_router(predict.router)
 
 
 @app.get("/health", tags=["meta"])

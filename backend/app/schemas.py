@@ -279,6 +279,111 @@ class InsightReport(BaseModel):
     notes: list[str] = []
 
 
+class ForecastRequest(BaseModel):
+    metric: MetricSpec | None = Field(None, description="Omit to forecast the best metric found automatically")
+    grain: Literal["day", "week", "month"] = "month"
+    horizon: int = Field(6, ge=1, le=52, description="How many periods ahead")
+    schema_name: str = "public"
+
+
+class ForecastPoint(BaseModel):
+    period: str
+    value: float
+    lower: float
+    upper: float
+
+
+class ModelScore(BaseModel):
+    model: str
+    error_pct: float | None = Field(None, description="Backtest error (sMAPE) on the most recent periods. Lower is better")
+
+
+class ForecastReport(BaseModel):
+    metric_label: str
+    grain: str
+    method: str
+    confidence: Literal["low", "medium", "high"]
+    horizon: int
+    history: list[PeriodValue]
+    forecast: list[ForecastPoint]
+    backtest: list[ModelScore]
+    summary: dict[str, Any] = {}
+    excluded_partial_period: str | None = None
+    notes: list[str] = []
+
+
+class AnomalyRequest(BaseModel):
+    table: str
+    columns: list[str] | None = Field(None, description="Numeric columns to examine. Omit to use all suitable numeric columns")
+    contamination: float = Field(0.01, gt=0.0, le=0.2, description="Rough share of rows expected to be unusual")
+    top: int = Field(20, ge=1, le=100)
+    schema_name: str = "public"
+
+
+class AnomalyReason(BaseModel):
+    column: str
+    value: float
+    typical: float
+    z_score: float
+
+
+class AnomalyRow(BaseModel):
+    row_id: Any = None
+    score: float = Field(description="Higher means more unusual (0 to 1)")
+    values: dict[str, float | None]
+    reasons: list[AnomalyReason]
+
+
+class AnomalyReport(BaseModel):
+    table: str
+    columns_used: list[str]
+    rows_scanned: int
+    sampled: bool
+    anomalies_found: int
+    anomalies: list[AnomalyRow]
+    notes: list[str] = []
+
+
+class SegmentationRequest(BaseModel):
+    entity_table: str = Field(description="Who is being segmented, e.g. customers")
+    fact_table: str = Field(description="Table of events by that entity, e.g. orders")
+    date_column: str = Field(description="Event date on the fact table")
+    value_column: str | None = Field(None, description="Money or quantity column on the fact table. Omit to segment on recency and frequency only")
+    k: int | None = Field(None, ge=2, le=8, description="Number of segments. Omit to choose automatically")
+    include_assignments: bool = Field(False, description="Also return which segment each entity belongs to (first 5000)")
+    schema_name: str = "public"
+
+
+class SegmentProfile(BaseModel):
+    label: str
+    description: str
+    size: int
+    share_pct: float
+    avg_days_since_last_event: float
+    avg_events: float
+    avg_value: float | None = None
+    total_value: float | None = None
+    value_share_pct: float | None = None
+
+
+class SegmentationReport(BaseModel):
+    entity_table: str
+    entities_segmented: int
+    entities_without_events: int
+    k: int
+    silhouette: float | None = Field(None, description="How well separated the segments are (-1 to 1, above 0.25 is reasonable)")
+    reference_date: str
+    segments: list[SegmentProfile]
+    assignments: list[dict[str, Any]] = []
+    notes: list[str] = []
+
+
+class PredictSetup(BaseModel):
+    forecast_metrics: list[MetricSuggestion]
+    anomaly_tables: list[dict[str, Any]]
+    segmentation: list[SegmentationRequest]
+
+
 class DictionaryEntry(BaseModel):
     table: str
     column: str
