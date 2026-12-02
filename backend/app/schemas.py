@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -198,6 +198,85 @@ class DashboardData(BaseModel):
     dashboard: DashboardOut
     items: list[ItemData]
     skipped_questions: list[str] = []
+
+
+class DimensionRef(BaseModel):
+    column: str
+    table: str | None = Field(None, description="A parent table reached through a foreign key. Omit for a column on the metric's own table")
+
+
+class FilterSpec(BaseModel):
+    column: str = Field(description="Column on the metric's table")
+    values: list[str] = Field(min_length=1, max_length=50, description="Keep rows where the column equals any of these")
+
+
+class MetricSpec(BaseModel):
+    table: str
+    date_column: str
+    agg: Literal["sum", "count", "avg"] = "sum"
+    value_column: str | None = Field(None, description="Required for sum and avg, ignored for count")
+    label: str | None = None
+    filters: list[FilterSpec] = []
+    dimensions: list[DimensionRef] = Field([], max_length=3, description="Columns to break the metric down by")
+
+
+class MetricSuggestion(BaseModel):
+    description: str
+    metric: MetricSpec
+
+
+class InsightRequest(BaseModel):
+    metric: MetricSpec | None = Field(None, description="Omit to analyse the best metric found automatically")
+    grain: Literal["day", "week", "month"] = "month"
+    explain: bool = Field(True, description="Ask Gemini for a written explanation (1 call)")
+    schema_name: str = "public"
+
+
+class PeriodValue(BaseModel):
+    period: str
+    value: float
+
+
+class Anomaly(BaseModel):
+    period: str
+    value: float
+    expected: float
+    z_score: float
+    direction: str
+
+
+class SegmentStat(BaseModel):
+    segment: str
+    total: float
+    share_pct: float | None
+    latest: float
+    previous: float
+    change_abs: float
+    change_pct: float | None
+
+
+class SegmentInsight(BaseModel):
+    dimension: str
+    top: list[SegmentStat]
+    bottom: list[SegmentStat]
+    biggest_movers: list[SegmentStat]
+    note: str | None = None
+
+
+class InsightReport(BaseModel):
+    metric: MetricSpec
+    metric_label: str
+    grain: str
+    series: list[PeriodValue]
+    first_period: str | None = None
+    last_period: str | None = None
+    excluded_partial_period: str | None = Field(None, description="The latest period was still in progress, so it is left out of every calculation")
+    trend: dict[str, Any] = {}
+    comparison: dict[str, Any] = {}
+    anomalies: list[Anomaly] = []
+    segments: list[SegmentInsight] = []
+    explanation: str | None = None
+    notes: list[str] = []
 
 
 class DictionaryEntry(BaseModel):

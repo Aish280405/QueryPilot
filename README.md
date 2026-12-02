@@ -2,7 +2,7 @@
 
 Ask questions about your PostgreSQL data in plain English, get charts, insights, forecasts and reports.
 
-Status: backend phases 1 (data understanding), 2 (natural language querying) and 3 (charts, dashboards, CSV export) are done. Business insights, predictions, reporting and the React frontend come next.
+Status: backend phases 1 (data understanding), 2 (natural language querying) 3 (charts, dashboards, CSV export) and 4 (business insights) are done. Predictions, reporting and the React frontend come next.
 
 ## Run it
 
@@ -43,12 +43,20 @@ Sample database connection details:
 | `GET /dashboards/{id}/data` | Every pinned chart with live data |
 | `GET /dashboards/{id}/items/{item_id}/csv`, `DELETE /dashboards/{id}/items/{item_id}`, `DELETE /dashboards/{id}` | Export, unpin, delete |
 | `POST /connections/{id}/dashboards/generate` | Gemini proposes questions (optionally on a `topic`), answers them and builds a dashboard |
+| `GET /connections/{id}/insights/metrics` | Metrics worth analysing, found automatically (date column, measure, category columns) |
+| `POST /connections/{id}/insights` | Trend, period-over-period and year-over-year comparison, anomalies, top/bottom segments and a written explanation. Send `{}` to analyse the best metric automatically, or pass a `metric` from the endpoint above. `grain` is `day`, `week` or `month` |
 | `POST /connections/{id}/context/refresh` | Re-read the schema after your database structure changes |
 
 ## Charts
 
 Every answer includes a `chart` spec: the chart type (bar, line, pie, scatter, metric or table), which columns go on which axis, why it was chosen, and the other types that suit the data. The choice uses fixed rules (dates give a line, categories give a bar, a share question with few categories gives a pie), so it costs no Gemini calls. The frontend draws the chart from this spec and the rows.
 Dashboards store only the SQL. Opening one re-runs the queries, so the numbers are current. Dashboards currently use the `public` schema.
+
+## Insights
+
+All figures in an insight report are computed in code with pandas. Gemini only writes the explanation from those figures (1 call, can be turned off with `"explain": false`).
+A period that is still in progress (for example the current month) is left out of every comparison, so a partial month is never reported as a collapse.
+Anomalies are periods far from the fitted trend line (robust z-score of 3 or more). The method does not model seasonality, so a regular yearly peak can be flagged.
 
 ## How asking works
 
