@@ -2,7 +2,7 @@
 
 Ask questions about your PostgreSQL data in plain English, get charts, insights, forecasts and reports.
 
-Status: backend phases 1 (data understanding) and 2 (natural language querying) are done. Charts, insights, predictions, reporting and the React frontend come next.
+Status: backend phases 1 (data understanding), 2 (natural language querying) and 3 (charts, dashboards, CSV export) are done. Business insights, predictions, reporting and the React frontend come next.
 
 ## Run it
 
@@ -37,7 +37,18 @@ Sample database connection details:
 | `GET /connections/{id}/dictionary` | Data dictionary (`?format=csv` to download) |
 | `POST /connections/{id}/ask` | Ask a question in English. Returns SQL, rows and a plain-English answer. Pass `conversation_id` to ask a follow-up |
 | `GET /connections/{id}/conversations`, `GET /conversations/{id}/turns` | Conversation history |
+| `GET /turns/{turn_id}/csv` | Download an answer's full result as CSV (up to 50,000 rows) |
+| `POST /connections/{id}/dashboards`, `GET /connections/{id}/dashboards` | Create and list dashboards |
+| `POST /dashboards/{id}/items` | Pin an answer (by `turn_id`) to a dashboard. Optional `chart_type` overrides the automatic choice |
+| `GET /dashboards/{id}/data` | Every pinned chart with live data |
+| `GET /dashboards/{id}/items/{item_id}/csv`, `DELETE /dashboards/{id}/items/{item_id}`, `DELETE /dashboards/{id}` | Export, unpin, delete |
+| `POST /connections/{id}/dashboards/generate` | Gemini proposes questions (optionally on a `topic`), answers them and builds a dashboard |
 | `POST /connections/{id}/context/refresh` | Re-read the schema after your database structure changes |
+
+## Charts
+
+Every answer includes a `chart` spec: the chart type (bar, line, pie, scatter, metric or table), which columns go on which axis, why it was chosen, and the other types that suit the data. The choice uses fixed rules (dates give a line, categories give a bar, a share question with few categories gives a pie), so it costs no Gemini calls. The frontend draws the chart from this spec and the rows.
+Dashboards store only the SQL. Opening one re-runs the queries, so the numbers are current. Dashboards currently use the `public` schema.
 
 ## How asking works
 

@@ -88,6 +88,16 @@ class TableProfile(BaseModel):
     issues: list[Issue]
 
 
+class ChartSpec(BaseModel):
+    type: str = Field(description="bar | line | pie | scatter | metric | table")
+    x: str | None = None
+    y: list[str] = []
+    series: str | None = Field(None, description="Column whose values split the data into several lines/bars")
+    title: str
+    reason: str = Field(description="Why this chart type was chosen")
+    available_types: list[str] = Field(description="Chart types that make sense for this data, so the UI can offer a switch")
+
+
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     conversation_id: int | None = Field(None, description="Pass the id from a previous answer to ask a follow-up")
@@ -104,6 +114,7 @@ class AskOut(BaseModel):
     rows: list[list[Any]] = []
     row_count: int = 0
     truncated: bool = False
+    chart: ChartSpec | None = None
     error: str | None = None
     tables_considered: list[str] = []
     attempts: int = 0
@@ -129,6 +140,64 @@ class ConversationOut(BaseModel):
     connection_id: int
     title: str
     created_at: datetime
+
+
+class DashboardCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class DashboardGenerate(BaseModel):
+    topic: str | None = Field(None, max_length=300, description="What the dashboard should focus on, e.g. 'sales performance'")
+    num_charts: int = Field(5, ge=2, le=8)
+    name: str | None = None
+    schema_name: str = "public"
+
+
+class PinIn(BaseModel):
+    turn_id: int
+    title: str | None = Field(None, max_length=200)
+    chart_type: str | None = Field(None, pattern="^(bar|line|pie|scatter|metric|table)$")
+
+
+class DashboardOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    connection_id: int
+    name: str
+    created_at: datetime
+
+
+class DashboardItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    question: str
+    sql: str
+    chart_type: str | None
+
+
+class DashboardDetail(DashboardOut):
+    items: list[DashboardItemOut]
+
+
+class ItemData(BaseModel):
+    id: int
+    title: str
+    question: str
+    sql: str
+    columns: list[str] = []
+    rows: list[list[Any]] = []
+    truncated: bool = False
+    chart: ChartSpec | None = None
+    error: str | None = None
+
+
+class DashboardData(BaseModel):
+    dashboard: DashboardOut
+    items: list[ItemData]
+    skipped_questions: list[str] = []
 
 
 class DictionaryEntry(BaseModel):

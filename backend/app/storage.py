@@ -60,6 +60,33 @@ class Turn(Base):
     )
 
 
+class Dashboard(Base):
+    __tablename__ = "dashboards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    connection_id: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class DashboardItem(Base):
+    """A pinned question. Only the SQL is stored; data is re-queried live whenever the dashboard is opened."""
+
+    __tablename__ = "dashboard_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    dashboard_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    question: Mapped[str] = mapped_column(String)
+    sql: Mapped[str] = mapped_column(String)
+    chart_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 def init_storage() -> None:
     Base.metadata.create_all(_engine)
 
@@ -69,4 +96,7 @@ def get_session():
         yield session
 
 
-__all__ = ["Session", "SavedConnection", "Conversation", "Turn", "get_session", "init_storage"]
+__all__ = [
+    "Session", "SavedConnection", "Conversation", "Turn", "Dashboard", "DashboardItem",
+    "get_session", "init_storage",
+]

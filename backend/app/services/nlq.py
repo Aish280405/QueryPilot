@@ -6,8 +6,7 @@ retrieve -> generate -> validate -> execute -> insight
 """
 import json
 import logging
-from datetime import date, datetime
-from decimal import Decimal
+from datetime import date
 from typing import Any, TypedDict
 
 from langchain_core.runnables import RunnableConfig
@@ -17,7 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
-from app.services import llm, retrieval, sqlguard
+from app.services import llm, retrieval, runner, sqlguard
 from app.services.context import SchemaContext
 
 log = logging.getLogger(__name__)
@@ -64,16 +63,6 @@ Rules:
 INSIGHT_SYSTEM = """You explain query results to a business user in plain English.
 Write 1 to 3 short sentences that directly answer the question. Use only numbers present in the data shown.
 Do not mention SQL, tables or columns. If the data was cut off (truncated), say the figures cover only the rows shown."""
-
-
-def _cell(value: Any) -> Any:
-    if value is None or isinstance(value, (bool, int, float, str)):
-        return value
-    if isinstance(value, Decimal):
-        return float(value)
-    if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    return str(value)
 
 
 def _trace(state: State, step: str, detail: str) -> list[dict]:
@@ -143,20 +132,12 @@ def validate(state: State, config: RunnableConfig) -> State:
 
 def execute(state: State, config: RunnableConfig) -> State:
     engine: Engine = config["configurable"]["engine"]
-    limit = settings.max_result_rows
     try:
-        with engine.connect().execution_options(stream_results=True) as conn:
-            # psycopg treats a bare % as a placeholder marker, so literal % (e.g. LIKE '%x%') must be doubled
-            result = conn.exec_driver_sql(state["safe_sql"].replace("%", "%%"))
-            columns = list(result.keys())
-            fetched = result.fetchmany(limit + 1)
-            result.close()
+        columns, rows, truncated = runner.run_select(engine, state["safe_sql"], settings.max_result_rows)
     except SQLAlchemyError as exc:
         message = str(getattr(exc, "orig", None) or exc).strip().splitlines()[0]
         return {"error": f"Database error: {message}", "trace": _trace(state, "execute", f"Failed: {message}")}
 
-    truncated = len(fetched) > limit
-    rows = [[_cell(v) for v in row] for row in fetched[:limit]]
     return {
         "columns": columns,
         "rows": rows,
@@ -168,6 +149,8 @@ def execute(state: State, config: RunnableConfig) -> State:
 
 
 def insight(state: State, config: RunnableConfig) -> State:
+    if not config["configurable"].get("with_insight", True):  # e.g. bulk dashboard generation saves quota
+        return {"insight": "", "trace": _trace(state, "insight", "Skipped")}
     if not state["rows"]:
         return {"insight": "The query ran fine but returned no rows.", "trace": _trace(state, "insight", "No rows")}
     shown = state["rows"][:30]
@@ -221,8 +204,8 @@ def _build():
 _graph = _build()
 
 
-def ask(question: str, engine: Engine, ctx: SchemaContext, history: list[dict]) -> State:
+def ask(question: str, engine: Engine, ctx: SchemaContext, history: list[dict], with_insight: bool = True) -> State:
     return _graph.invoke(
         {"question": question, "history": history},
-        config={"configurable": {"engine": engine, "ctx": ctx}},
+        config={"configurable": {"engine": engine, "ctx": ctx, "with_insight": with_insight}},
     )

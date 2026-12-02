@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.schemas import ConnectionIn, ConnectionOut, TestResult
 from app.security import encrypt
 from app.services import context, pg
-from app.storage import Conversation, SavedConnection, Session, Turn, get_session
+from app.storage import Conversation, Dashboard, DashboardItem, SavedConnection, Session, Turn, get_session
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
@@ -61,6 +61,10 @@ def delete_connection(connection_id: int, session: Session = Depends(get_session
         raise HTTPException(404, "Connection not found")
     pg.forget_engine(conn.id)
     context.clear_context(conn.id)
+    dash_ids = session.scalars(select(Dashboard.id).where(Dashboard.connection_id == conn.id)).all()
+    if dash_ids:
+        session.execute(delete(DashboardItem).where(DashboardItem.dashboard_id.in_(dash_ids)))
+        session.execute(delete(Dashboard).where(Dashboard.id.in_(dash_ids)))
     conv_ids = session.scalars(select(Conversation.id).where(Conversation.connection_id == conn.id)).all()
     if conv_ids:
         session.execute(delete(Turn).where(Turn.conversation_id.in_(conv_ids)))

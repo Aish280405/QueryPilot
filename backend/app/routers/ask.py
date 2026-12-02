@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.routers.connections import error_text
 from app.schemas import AskIn, AskOut, ConversationOut, TurnOut
-from app.services import context, llm, nlq, pg
+from app.services import context, llm, nlq, pg, runner, saved_queries, sqlguard, viz
 from app.storage import Conversation, SavedConnection, Session, Turn, get_session
 
 router = APIRouter(tags=["natural language"])
@@ -67,20 +68,49 @@ def ask(connection_id: int, body: AskIn, session: Session = Depends(get_session)
     session.add(turn)
     session.commit()
 
+    columns = state.get("columns", []) if succeeded else []
+    rows = state.get("rows", []) if succeeded else []
+    chart = viz.suggest_chart(columns, rows, body.question) if succeeded else None
+
     return AskOut(
         conversation_id=conversation.id,
         turn_id=turn.id,
         question=body.question,
         sql=sql,
         answer=answer,
-        columns=state.get("columns", []) if succeeded else [],
-        rows=state.get("rows", []) if succeeded else [],
+        columns=columns,
+        rows=rows,
         row_count=state.get("row_count", 0) if succeeded else 0,
         truncated=state.get("truncated", False) if succeeded else False,
+        chart=chart,
         error=error,
         tables_considered=state.get("tables", []),
         attempts=state.get("attempts", 0),
         trace=state.get("trace", []),
+    )
+
+
+@router.get("/turns/{turn_id}/csv")
+def export_turn_csv(turn_id: int, session: Session = Depends(get_session)):
+    """Download the full result of an answered question as CSV (up to 50,000 rows)."""
+    turn = session.get(Turn, turn_id)
+    if turn is None or not turn.sql:
+        raise HTTPException(404, "No query found for this turn")
+    conversation = session.get(Conversation, turn.conversation_id)
+    conn = _connection(conversation.connection_id, session)
+    try:
+        columns, rows, truncated = saved_queries.run_saved(conn, turn.sql, saved_queries.EXPORT_ROW_LIMIT)
+    except sqlguard.UnsafeSQL as exc:
+        raise HTTPException(400, str(exc))
+    except SQLAlchemyError as exc:
+        raise HTTPException(502, f"Database error: {error_text(exc)}")
+    return Response(
+        runner.to_csv(columns, rows),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="querypilot_turn_{turn_id}.csv"',
+            "X-Truncated": str(truncated).lower(),
+        },
     )
 
 
